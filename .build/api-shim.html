@@ -1,0 +1,24 @@
+    <script>
+      // study.gg на статическом хостинге (GitHub Pages): серверных функций /api здесь нет.
+      // Отвечаем так же, как сервер study.gg без подключённых ключей (Vercel без Upstash и ИИ):
+      // 503 STORAGE_NOT_CONFIGURED для классов и наборов, 503 AI_NOT_CONFIGURED для генератора и отчёта.
+      // Без сети — обычная сетевая ошибка, как у настоящего запроса. Код приложения не меняется.
+      (function () {
+        var realFetch = window.fetch;
+        if (!realFetch) return;
+        var STORAGE = { error: 'STORAGE_NOT_CONFIGURED', message: 'Хранилище не подключено: синхронизация классов выключена' };
+        var AI = { error: 'AI_NOT_CONFIGURED', message: 'ИИ не подключён: используйте готовые наборы' };
+        window.fetch = function (input, init) {
+          var raw = typeof input === 'string' ? input : input && (input.url || String(input));
+          var url;
+          try { url = new URL(raw, location.href); } catch (e) { return realFetch.apply(this, arguments); }
+          if (url.origin !== location.origin || url.pathname.indexOf('/api/') !== 0) return realFetch.apply(this, arguments);
+          if (navigator.onLine === false) return Promise.reject(new TypeError('Failed to fetch'));
+          var body = /^\/api\/(generate|report)\/?$/.test(url.pathname) ? AI : STORAGE;
+          return Promise.resolve(new Response(JSON.stringify(body), {
+            status: 503,
+            headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+          }));
+        };
+      })();
+    </script>
